@@ -203,6 +203,45 @@ def initsysfonts_darwin():
     return fonts
 
 
+def initsysfonts_android(directory="/system/fonts"):
+    """Find system fonts without launching a fontconfig executable."""
+    fonts = {}
+    try:
+        filenames = sorted(os.listdir(directory))
+    except OSError:
+        return fonts
+
+    styles = {"regular", "bold", "italic", "oblique", "bolditalic", "boldoblique"}
+    for filename in filenames:
+        stem, extension = splitext(filename)
+        filepath = join(directory, filename)
+        if extension.lower() not in OpenType_extensions or not os.path.isfile(filepath):
+            continue
+        family, _, style = stem.rpartition("-")
+        style = style.lower()
+        if not family or style not in styles:
+            family, style = stem, "regular"
+        _addfont(
+            _simplename(family),
+            "bold" in style,
+            "italic" in style or "oblique" in style,
+            filepath,
+            fonts,
+        )
+
+    aliases = {
+        "monospace": ("droidsansmono", "robotomono", "cutivemono"),
+        "sans": ("roboto", "droidsans", "notosans"),
+        "serif": ("notoserif", "droidserif"),
+    }
+    for name, candidates in aliases.items():
+        for candidate in candidates:
+            if candidate in fonts:
+                fonts.setdefault(name, fonts[candidate])
+                break
+    return fonts
+
+
 # read the fonts on unix
 def initsysfonts_unix(path="fc-list"):
     """use the fc-list from fontconfig to get a list of fonts"""
@@ -358,6 +397,8 @@ def initsysfonts():
         fonts = initsysfonts_win32()
     elif sys.platform == "darwin":
         fonts = initsysfonts_darwin()
+    elif sys.platform == "android":
+        fonts = initsysfonts_android()
     else:
         fonts = initsysfonts_unix()
 
